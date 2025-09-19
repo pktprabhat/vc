@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>VC Schedule Viewer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --primary: #007BFF;
+      --background: #f4f6f8;
+      --text: #333;
+      --card-bg: #ffffff;
+      --muted: #777;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background-color: var(--background);
+      color: var(--text);
+      padding: 1rem;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--primary);
+      margin-bottom: 1rem;
+    }
+
+    select {
+      padding: 0.75rem;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      width: 100%;
+    }
+
+    .event-block {
+      background: var(--card-bg);
+      padding: 1rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      border-left: 4px solid var(--primary);
+      transition: transform 0.2s;
+      white-space: pre-wrap;
+    }
+
+    .event-block:hover {
+      transform: scale(1.01);
+    }
+
+    .event-time {
+      color: var(--primary);
+      font-weight: bold;
+      margin-bottom: 0.5rem;
+      font-size: 1rem;
+    }
+
+    .event-topic {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+
+    .event-detail {
+      font-size: 0.95rem;
+      line-height: 1.4;
+    }
+
+    .no-events {
+      text-align: center;
+      color: var(--muted);
+      font-size: 1rem;
+      margin-top: 2rem;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2rem;
+    }
+
+    @media (max-width: 480px) {
+      .event-topic {
+        font-size: 1rem;
+      }
+
+      .event-detail {
+        font-size: 0.9rem;
+      }
+
+      .event-time {
+        font-size: 0.95rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📅 VC Schedule</h1>
+    <select id="dateSelect"></select>
+    <div id="events">Loading...</div>
+    <footer>🔗 Powered by Google Sheets + Apps Script</footer>
+  </div>
+
+  <script>
+    const apiUrl = "https://script.google.com/macros/s/AKfycbw5G3rxFKkfrM8PK648YG5wuXFds664zDxjmKtvAo9Nzz6PQ6u9kWt-tZWYpVJt-LlG/exec";
+    const dateSelect = document.getElementById("dateSelect");
+    const eventsDiv = document.getElementById("events");
+
+    function populateDateOptions() {
+      const today = new Date();
+      for (let i = 0; i <= 30; i++) {
+        const date = new Date(today);
+        date.setDate(today.getDate() + i);
+        const dd = String(date.getDate()).padStart(2, '0');
+        const mm = String(date.getMonth() + 1).padStart(2, '0');
+        const yyyy = date.getFullYear();
+        const formatted = `${dd}/${mm}/${yyyy}`;
+
+        const option = document.createElement("option");
+        option.value = formatted;
+        option.textContent = formatted;
+
+        if (i === 0) option.selected = true;
+        dateSelect.appendChild(option);
+      }
+    }
+
+    function formatTime(rawTime) {
+  if (!rawTime) return '';
+
+  try {
+    // rawTime could be like "1899-12-30T15:30:00.000Z" or just "15:30:00"
+    let timePart;
+
+    if (rawTime.includes('T')) {
+      timePart = rawTime.split('T')[1].substring(0, 8); // "15:30:00"
+    } else {
+      timePart = rawTime;
+    }
+
+    const [hoursStr, minutesStr] = timePart.split(':');
+    let hours = parseInt(hoursStr, 10);
+    const minutes = minutesStr;
+
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+
+    return `${hours}:${minutes} ${ampm}`;
+  } catch {
+    return rawTime;
+  }
+}
+
+
+    function loadSchedule(date) {
+      eventsDiv.innerHTML = "Loading...";
+
+      fetch(`${apiUrl}?date=${encodeURIComponent(date)}`)
+        .then(res => res.json())
+        .then(data => {
+          eventsDiv.innerHTML = "";
+
+          if (!data.events || data.events.length === 0) {
+            eventsDiv.innerHTML = `<div class="no-events">No VC scheduled for ${date}.</div>`;
+            return;
+          }
+
+          data.events.forEach(event => {
+            const block = document.createElement("div");
+            block.className = "event-block";
+
+            const time = event.time || '';
+            const detail = event.detail || '';
+            const detailLines = detail.trim().split("\n");
+            const topicLine = detailLines[0] || "No Topic";
+            const remainingDetail = detailLines.slice(1).join("\n");
+
+            block.innerHTML = `
+              <div class="event-time">🕒 ${time}</div>
+              <div class="event-topic">${topicLine}</div>
+              <div class="event-detail">${remainingDetail.replace(/\n/g, "<br>")}</div>
+            `;
+
+            eventsDiv.appendChild(block);
+          });
+
+          if (window.innerWidth < 600) {
+            setTimeout(() => {
+              eventsDiv.scrollIntoView({ behavior: "smooth" });
+            }, 100);
+          }
+        })
+        .catch(err => {
+          console.error("Fetch error:", err);
+          eventsDiv.innerHTML = `<div class="no-events">Error fetching schedule. Try again later.</div>`;
+        });
+    }
+
+    populateDateOptions();
+    loadSchedule(dateSelect.value);
+    dateSelect.addEventListener("change", () => {
+      loadSchedule(dateSelect.value);
+    });
+  </script>
+</body>
+</html>
