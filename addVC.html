@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add VC</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f4f4;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .container {
+      background: white;
+      padding: 20px 30px;
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      width: 350px;
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    input, select, textarea, button {
+      width: 100%;
+      margin-bottom: 15px;
+      padding: 10px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+    }
+
+    button {
+      background-color: #007BFF;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+    }
+
+    button:hover {
+      background-color: #0056b3;
+    }
+
+    .message {
+      text-align: center;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Add VC</h2>
+    <form id="vcForm">
+      <label>Date:</label>
+      <input type="date" id="date" required>
+
+      <label>Time:</label>
+      <select id="time" required></select>
+
+      <label>Topic:</label>
+      <input type="text" id="topic" required>
+
+      <label>Subject:</label>
+      <textarea id="subject" rows="3" required></textarea>
+
+      <button type="submit">Add VC</button>
+    </form>
+    <div class="message" id="message"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("vcForm");
+    const message = document.getElementById("message");
+    const timeSelect = document.getElementById("time");
+
+    // Generate times from 6:00 AM to 11:00 PM at 30-minute intervals
+    function generateTimes() {
+      const times = [];
+      for (let h = 6; h <= 23; h++) {
+        for (let m = 0; m < 60; m += 30) {
+          let hour = h;
+          let ampm = "AM";
+          if (h >= 12) ampm = "PM";
+          if (h > 12) hour = h - 12;
+          if (h === 0) hour = 12;
+          const minute = m === 0 ? "00" : "30";
+          times.push(`${hour}:${minute} ${ampm}`);
+        }
+      }
+      return times;
+    }
+
+    // Populate time select
+    generateTimes().forEach(t => {
+      const option = document.createElement("option");
+      option.value = t;
+      option.textContent = t;
+      timeSelect.appendChild(option);
+    });
+
+    form.addEventListener("submit", function(e) {
+      e.preventDefault();
+      const dateInput = document.getElementById("date").value;
+      const time = document.getElementById("time").value;
+      const topic = document.getElementById("topic").value;
+      const subject = document.getElementById("subject").value;
+
+      if (!dateInput || !time || !topic || !subject) {
+        message.textContent = "Please fill all fields!";
+        message.style.color = "red";
+        return;
+      }
+
+      // Format date to DD/MM/YYYY
+      const dateObj = new Date(dateInput);
+      const day = ("0" + dateObj.getDate()).slice(-2);
+      const month = ("0" + (dateObj.getMonth() + 1)).slice(-2);
+      const year = dateObj.getFullYear();
+      const formattedDate = `${day}/${month}/${year}`;
+
+      // Apps Script POST URL
+      const scriptURL = "https://script.google.com/macros/s/AKfycbyYYcy3ZjN3y-At0EZjgkF9LVEMd11_R_DyrkGe5vdkQvZUUD8FI8294rWABFA04A_t/exec";
+
+      // Send POST request
+      fetch(scriptURL, {
+        method: 'POST',
+        mode: 'no-cors', // bypass CORS for testing (Google Apps Script allows anonymous POST)
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          date: formattedDate,
+          time: time,
+          topic: topic,
+          subject: subject
+        })
+      })
+      .then(() => {
+        message.textContent = "VC added successfully!";
+        message.style.color = "green";
+        form.reset();
+      })
+      .catch(err => {
+        console.error(err);
+        message.textContent = "Error adding VC!";
+        message.style.color = "red";
+      });
+    });
+  </script>
+</body>
+</html>
